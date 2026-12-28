@@ -7,11 +7,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/blueskychan-dev/luma-vscode.git"
+    "url": "https://github.com/luma-lang/luma-vscode.git"
   },
   "homepage": "https://luma.mindhas403.dev",
   "bugs": {
-    "url": "https://github.com/blueskychan-dev/luma-vscode/issues"
+    "url": "https://github.com/luma-lang/luma-vscode/issues"
   },
   "engines": {
     "vscode": "^1.75.0"

@@ -1,12 +1,12 @@
 # Luma for Visual Studio Code
 
-Official VS Code extension for the [Luma programming language](https://luma.mindhas403.dev) (`.lm` files).
+This extension adds [Luma](https://luma.mindhas403.dev) support to VS Code. Open a `.lm` file to get syntax highlighting and completions. Install the [Luma compiler](https://luma.mindhas403.dev/learn/get-started/) to check, format, run and build your code.
 
 ## Features
 
 - **Syntax Highlighting**: Full TextMate grammar for Luma v0.8 (`const`/`let`, `function`/`fn`, `struct`, `enum`, `switch`, `try`/`catch`, `T?`, `??`, `Result<T, E>`, `?`, `Vec<T>`, `Map<K, V>`, `Set<T>`, `StringBuilder`, `mut` params, `unsafe`, `asm`, `@target`/`@singleCore`/`@packed`/`@test`/`@luma`, wrapping/saturating operators `+%`/`+|`, range `..`/`..=`, x86 `inb`/`outb`, and built-in `fs`/`os`/`net`/`uefi` modules).
-- **Live Inline Diagnostics**: Runs `luma check` on open and save (sub-millisecond pure-ASM compiler) and maps `error[E0xxx]`, exact caret spans, `caused by:`, `help:`, and clickable `defined at:` links directly into VS Code's Problems panel.
-- **Format Document & Format on Save**: Built-in `DocumentFormattingEditProvider` backed by the pure-ASM `luma fmt --stdin` formatter (4-space indentation, comment-preserving, idempotent).
+- **Diagnostics** run `luma check` when you open or save a file. The Problems panel shows the error location, suggested fixes and links to related definitions.
+- **Format Document** and **Format on Save** use `luma fmt --stdin` on the current editor contents.
 - **Hover Documentation & Dot Completions**: Built-in hover info for primitives, `Vec<T>`, `Map<K, V>`, `Set<T>`, `StringBuilder`, `assert`, `asm`, `inb`/`outb`, `addrOf`/`fnPtr`, and directives (`@test`, `@target` incl. `linux-arm32`, `linux-x86`, `windows-x86`, `windows-arm64`, `windows-arm32`, `uefi-arm64`, `riscv64`, `riscv32`, `arm-cortex-m`/`pico`), plus dot-completions for `fs.*`, `os.*`, `net.*`, `uefi.*`, `Vec`/`Map`/`Set`/`StringBuilder`/`str` methods, and integer `MIN`/`MAX`/`parse()`.
 - **Snippets**: Quick prefixes (`main`, `fn`, `efn`, `exportc`, `extern`, `struct`, `pstruct`, `enum`, `for`, `fori`, `switch`, `try`, `unsafe`, `asm`, `test`, `vec`, `map`, `set`, `sb`, `impfs`, `impos`, `impnet`).
 - **One-Click Commands**:
@@ -27,9 +27,14 @@ Official VS Code extension for the [Luma programming language](https://luma.mind
 | `luma.diagnostics.singleCore` | `false` | Pass `--single-core` when running or checking files. |
 | `luma.format.enable` | `true` | Enable Format Document and Format on Save using `luma fmt --stdin`. |
 
-## Development & Installation
+## Development and installation
+
+Report extension bugs in [luma-lang/luma-vscode](https://github.com/luma-lang/luma-vscode/issues). To run the integration tests, build Luma in a sibling directory named `luma`.
 
 ```bash
+git clone https://github.com/luma-lang/luma-vscode.git
+cd luma-vscode
+
 # Run grammar, diagnostics, formatter, and test-runner integration tests
 npm test
 
