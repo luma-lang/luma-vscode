@@ -1,0 +1,17 @@
+function double(n: i64): i64 {
+    return n * 2;
+}
+
+@test
+function doublesPositiveNumbers() {
+    assert(double(21) == 42);
+}
+
+@test
+function keepsZero() {
+    assert(double(0) == 0);
+}
+
+function main() {
+    println(double(21));
+}

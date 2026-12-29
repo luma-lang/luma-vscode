@@ -1,4 +1,11 @@
 {
+  "Import HTTP helpers": {
+    "prefix": "imphttp",
+    "body": [
+      "import { serve, text, json, notFound } from \"http\";"
+    ],
+    "description": "Import local HTTP handlers after running luma install http@0.1.0"
+  },
   "Main Function": {
     "prefix": "main",
     "body": [
