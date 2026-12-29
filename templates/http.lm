@@ -1,0 +1,9 @@
+// Save in a Luma project and run luma install http@0.1.0 there first.
+// Try curl http://127.0.0.1:8080/health and stop with Ctrl+C.
+import { serve, json, notFound } from "http";
+import * as os from "os";
+
+os.exit(serve(8080, (req) => {
+    if (req.path == "/health") { return json("{\"ok\":true}\n"); }
+    return notFound();
+}));

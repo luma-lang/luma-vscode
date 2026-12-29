@@ -6,6 +6,20 @@ const fs = require('fs');
 const path = require('path');
 const { parseLumaDiagnostics, resolveFilePath } = require('./diagnostics');
 
+const TEMPLATES = [
+  { label: 'Script', file: 'script.lm', description: 'Read a command-line argument and print a greeting' },
+  { label: 'Unit tests', file: 'tests.lm', description: 'Check a small function with two assertions' },
+  { label: 'Local HTTP server', file: 'http.lm', description: 'Requires Luma 0.10.11+ and luma install http@0.1.0' },
+];
+
+async function newFile() {
+  const choice = await vscode.window.showQuickPick(TEMPLATES, { placeHolder: 'Choose a Luma template' });
+  if (!choice) return;
+  const content = fs.readFileSync(path.join(__dirname, '..', 'templates', choice.file), 'utf8');
+  const doc = await vscode.workspace.openTextDocument({ language: 'luma', content });
+  await vscode.window.showTextDocument(doc, { preview: false });
+}
+
 const HOVER_DOCS = {
   // Types
   i8: '`i8` — 8-bit signed integer (`-128` .. `127`). Checked overflow by default.',
@@ -80,6 +94,7 @@ const MODULE_COMPLETIONS = {
     ['env', 'env(name: str): str?', 'Read an environment variable, or null if unset.'],
     ['nowMs', 'nowMs(): i64', 'Return current timestamp in milliseconds.'],
     ['exit', 'exit(code: i64): void', 'Terminate the process immediately with exit code.'],
+    ['fork', 'fork(): i64', 'Fork before starting threads on 64-bit Linux or macOS. Returns the child PID in the parent, zero in the child, or a negative value on failure.'],
     ['pid', 'pid(): i64', 'Return the current process ID.'],
     ['sleepMs', 'sleepMs(ms: i64): void', 'Sleep for the given number of milliseconds.'],
     ['cwd', 'cwd(): Result<str, i64>', 'Return the current working directory path.'],
@@ -106,6 +121,14 @@ const MODULE_COMPLETIONS = {
     ['tcpConnect', 'tcpConnect(ip: str, port: i64): i64', 'Open a TCP connection to `ip:port`.'],
     ['send', 'send(fd: i64, data: str): i64', 'Send bytes on a socket.'],
     ['recv', 'recv(fd: i64, maxBytes: i64): str', 'Receive up to `maxBytes` into a UTF-8 string.'],
+    ['recvBytes', 'recvBytes(fd: i64, buf: u8[]): i64', 'Read once into a mutable buffer. Returns the number of bytes read or a negative value on failure.'],
+    ['waitReadable', 'waitReadable(fd: i64, timeoutMs: i64): i64', 'Wait for a socket or listener. Returns 1 for ready, 0 for timeout or a negative value on failure.'],
+    ['setNonBlocking', 'setNonBlocking(fd: i64): i64', 'Enable nonblocking I/O on Linux x86-64 or ARM64.'],
+    ['epollCreate', 'epollCreate(): i64', 'Create a Linux epoll instance.'],
+    ['epollAdd', 'epollAdd(ep: i64, fd: i64, events: i64): i64', 'Start monitoring a descriptor with Linux epoll.'],
+    ['epollMod', 'epollMod(ep: i64, fd: i64, events: i64): i64', 'Change which events Linux epoll monitors.'],
+    ['epollDel', 'epollDel(ep: i64, fd: i64): i64', 'Stop monitoring a descriptor with Linux epoll.'],
+    ['epollWait', 'epollWait(ep: i64, outFds: i64[], timeoutMs: i64): i64', 'Wait for ready descriptors in a Linux epoll instance.'],
     ['close', 'close(fd: i64): i64', 'Close a socket descriptor.'],
     ['udpBind', 'udpBind(port: i64): i64', 'Bind a UDP socket.'],
     ['udpSendTo', 'udpSendTo(fd: i64, ip: str, port: i64, msg: str): i64', 'Send a UDP datagram.'],
@@ -114,6 +137,24 @@ const MODULE_COMPLETIONS = {
 };
 
 const INT_TYPES = new Set(['i8', 'i16', 'i32', 'i64', 'u8', 'u16', 'u32', 'u64']);
+
+// Keep namespace imports private to each live editor buffer.
+const namespaces = new WeakMap();
+
+function moduleMembers(document, name) {
+  let cached = namespaces.get(document);
+  if (!cached || cached.version !== document.version) {
+    const imports = new Map();
+    const declaration = /^[ \t]*import[ \t]+\*[ \t]+as[ \t]+(\w+)[ \t]+from[ \t]+"([^"\r\n]+)"/gm;
+    for (const [, alias, source] of document.getText().matchAll(declaration)) {
+      imports.set(alias, source);
+    }
+    cached = { version: document.version, imports };
+    namespaces.set(document, cached);
+  }
+  const source = cached.imports.get(name) || name;
+  return Object.prototype.hasOwnProperty.call(MODULE_COMPLETIONS, source) ? MODULE_COMPLETIONS[source] : null;
+}
 
 let terminal = null;
 
@@ -126,7 +167,7 @@ function resolveCompilerPath(docUri) {
     ? vscode.workspace.getWorkspaceFolder(docUri)
     : (vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0]);
   if (folder) {
-    const localBin = path.join(folder.uri.fsPath, 'build', 'luma');
+    const localBin = path.join(folder.uri.fsPath, 'build', process.platform === 'win32' ? 'luma.exe' : 'luma');
     if (fs.existsSync(localBin)) return localBin;
   }
   return 'luma';
@@ -218,26 +259,39 @@ function activate(context) {
         const range = document.getWordRangeAtPosition(position, /@?[A-Za-z_][A-Za-z0-9_]*/);
         if (!range) return null;
         const word = document.getText(range);
-        const doc = HOVER_DOCS[word];
+        const prefix = document.lineAt(position).text.slice(0, range.start.character);
+        const dot = prefix.match(/\b(\w+)\.\s*$/);
+        if (dot) {
+          const members = moduleMembers(document, dot[1]);
+          const entry = members && members.find(([name]) => name === word);
+          if (entry) {
+            const md = new vscode.MarkdownString();
+            md.appendCodeblock(entry[1], 'luma');
+            md.appendMarkdown(entry[2]);
+            return new vscode.Hover(md, range);
+          }
+        }
+        const doc = Object.prototype.hasOwnProperty.call(HOVER_DOCS, word) && HOVER_DOCS[word];
         if (!doc) return null;
         return new vscode.Hover(new vscode.MarkdownString(doc), range);
       },
     })
   );
 
-  // Dot-completion provider for built-in modules (fs/os/net), integer types (MIN/MAX/parse), and strings
+  // Offer the same members after a dot and when reopening suggestions partway through a name.
   context.subscriptions.push(
     vscode.languages.registerCompletionItemProvider(
       'luma',
       {
         provideCompletionItems(document, position) {
           const prefix = document.lineAt(position).text.slice(0, position.character);
-          const dotMatch = prefix.match(/([A-Za-z_][A-Za-z0-9_]*)\.\s*$/);
+          const dotMatch = prefix.match(/\b([A-Za-z_][A-Za-z0-9_]*)\.\s*[A-Za-z0-9_]*$/);
           if (!dotMatch) return null;
           const lhs = dotMatch[1];
 
-          if (MODULE_COMPLETIONS[lhs]) {
-            return MODULE_COMPLETIONS[lhs].map(([name, detail, doc]) => {
+          const members = moduleMembers(document, lhs);
+          if (members) {
+            return members.map(([name, detail, doc]) => {
               const item = new vscode.CompletionItem(name, vscode.CompletionItemKind.Function);
               item.detail = detail;
               item.documentation = new vscode.MarkdownString(doc);
@@ -295,7 +349,7 @@ function activate(context) {
     )
   );
 
-  // Document Formatter powered by pure-ASM `luma fmt --stdin`
+  // Format the active document from its in-memory contents.
   context.subscriptions.push(
     vscode.languages.registerDocumentFormattingEditProvider('luma', {
       provideDocumentFormattingEdits(document) {
@@ -331,9 +385,11 @@ function activate(context) {
       vscode.window.showWarningMessage('Open a Luma (.lm) file first.');
       return;
     }
-    if (editor.document.isDirty) {
-      await editor.document.save();
+    if (editor.document.isUntitled) {
+      vscode.window.showWarningMessage('Save this file with a .lm extension first.');
+      return;
     }
+    if (editor.document.isDirty && !(await editor.document.save())) return;
     const compiler = resolveCompilerPath(editor.document.uri);
     const cfg = vscode.workspace.getConfiguration('luma');
     const sc = cfg.get('diagnostics.singleCore', false) ? ['--single-core'] : [];
@@ -344,12 +400,13 @@ function activate(context) {
   };
 
   context.subscriptions.push(
+    vscode.commands.registerCommand('luma.newFile', newFile),
     vscode.commands.registerCommand('luma.runFile', runInTerminal((f, sc) => [...sc, f])),
     vscode.commands.registerCommand('luma.runTests', runInTerminal((f) => ['test', f])),
     vscode.commands.registerCommand('luma.checkFile', async () => {
       const editor = vscode.window.activeTextEditor;
       if (editor && editor.document.languageId === 'luma') {
-        if (editor.document.isDirty) await editor.document.save();
+        if (editor.document.isDirty && !(await editor.document.save())) return;
         runCheck(editor.document, diagnostics);
       }
     }),

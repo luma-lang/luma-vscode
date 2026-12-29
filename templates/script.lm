@@ -1,0 +1,4 @@
+import * as os from "os";
+
+const name = os.arg(1) ?? "Luma";
+println("Hello, " + name + "!");

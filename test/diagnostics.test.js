@@ -122,4 +122,4 @@ if (fs.existsSync(localLuma) && fs.existsSync(testFail)) {
   }
 }
 
-console.log('All luma-vscode tests passed.');
+console.log('Grammar and diagnostics tests passed.');
