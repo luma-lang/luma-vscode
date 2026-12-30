@@ -19,6 +19,64 @@ async function pickTemplate(action) {
   }
 }
 
+async function checkNames() {
+  const prefix = 'const text = "แสง 🌙"; ';
+  const doc = await vscode.workspace.openTextDocument({
+    language: 'luma',
+    content: ['@tar', '@tar("linux-kernel")', '@target("linux-k")', prefix + 'prin',
+      'printl(value)', '/*', 'prin'].join('\n'),
+  });
+  const editor = await vscode.window.showTextDocument(doc);
+  async function suggestions(line, character = doc.lineAt(line).text.length) {
+    const result = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider',
+      doc.uri, new vscode.Position(line, character));
+    // Word suggestions from other open documents must not satisfy these checks.
+    return result.items.filter(item => item.kind !== vscode.CompletionItemKind.Text);
+  }
+  async function insert(item, replaced) {
+    const range = item.range.replacing || item.range;
+    assert.strictEqual(doc.getText(range), replaced);
+    if (item.insertText instanceof vscode.SnippetString) {
+      assert(await editor.insertSnippet(item.insertText, range));
+      await vscode.commands.executeCommand('leaveSnippet');
+    } else {
+      assert(await editor.edit(edit => edit.replace(range, item.insertText || item.label)));
+    }
+  }
+
+  const directive = (await suggestions(0)).find(item => item.label === '@target');
+  assert.strictEqual(directive.filterText, 'target');
+  assert.match(directive.insertText.value, /linux-kernel,linux-kernel-c,/);
+  await insert(directive, 'tar');
+  assert.strictEqual(doc.lineAt(0).text, '@target("x86_64")');
+  const existing = (await suggestions(1, 4)).find(item => item.label === '@target');
+  await insert(existing, 'tar');
+  assert.strictEqual(doc.lineAt(1).text, '@target("linux-kernel")');
+  const targets = await suggestions(2, '@target("linux-k'.length);
+  assert(targets.some(item => item.label === 'windows-arm64'));
+  assert(targets.some(item => item.label === 'linux-kernel-c'));
+  await insert(targets.find(item => item.label === 'linux-kernel'), 'linux-k');
+  assert.strictEqual(doc.lineAt(2).text, '@target("linux-kernel")');
+
+  const names = await suggestions(3);
+  for (const name of ['print', 'println']) {
+    const item = names.find(entry => entry.label === name);
+    assert.strictEqual(item.kind, vscode.CompletionItemKind.Function);
+    assert.strictEqual(item.insertText.value, name + '(${1:value})');
+  }
+  await insert(names.find(item => item.label === 'println'), 'prin');
+  assert.strictEqual(doc.lineAt(3).text, prefix + 'println(value)');
+  const hover = await vscode.commands.executeCommand('vscode.executeHoverProvider',
+    doc.uri, new vscode.Position(3, prefix.length + 1));
+  assert(hover.some(h => h.contents.some(md => md.value.includes('println(value)'))));
+  await insert((await suggestions(4, 6)).find(item => item.label === 'println'), 'printl');
+  assert.strictEqual(doc.lineAt(4).text, 'println(value)');
+
+  assert(!(await suggestions(6)).some(item => item.label === 'println'));
+  await editor.edit(edit => edit.replace(doc.lineAt(5).range, '//'));
+  assert((await suggestions(6)).some(item => item.label === 'println'));
+}
+
 async function run() {
   const original = await vscode.workspace.openTextDocument({ language: 'plaintext', content: 'Keep this document.' });
   await vscode.window.showTextDocument(original);
@@ -31,6 +89,8 @@ async function run() {
   assert.match(created.getText(), /os\.arg\(1\)/);
   assert.strictEqual(original.getText(), 'Keep this document.');
 
+  await checkNames();
+
   const doc = await vscode.workspace.openTextDocument({
     language: 'luma',
     content: 'import * as socket from "net";\nconst message = "แสง 🌙"; socket.rec',
@@ -40,7 +100,7 @@ async function run() {
   const result = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', doc.uri, last.range.end);
   const choices = result.items.map(item => item.label);
   assert(choices.includes('recvBytes') && choices.includes('waitReadable'));
-  assert(!choices.includes('readFile'));
+  assert(!choices.includes('readFile') && !choices.includes('println'));
   const cursor = last.range.end;
   await editor.edit(edit => edit.insert(cursor, 'vBytes'));
   const hover = await vscode.commands.executeCommand('vscode.executeHoverProvider', doc.uri, cursor);

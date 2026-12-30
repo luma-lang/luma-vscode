@@ -2,7 +2,7 @@
   "name": "luma-lang",
   "displayName": "Luma",
   "description": "Language support, syntax highlighting, live compiler diagnostics, formatting (luma fmt), test runner (luma test), completions, hover docs, snippets, and build/run commands for the Luma programming language.",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "icon": "icons/luma.png",
   "publisher": "blueskychan-dev",
   "license": "MIT",
@@ -142,6 +142,6 @@
     }
   },
   "scripts": {
-    "test": "node test/diagnostics.test.js && node test/templates.test.js"
+    "test": "node test/diagnostics.test.js && node test/completions.test.js && node test/templates.test.js"
   }
 }

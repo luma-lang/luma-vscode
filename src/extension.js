@@ -5,6 +5,7 @@ const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { parseLumaDiagnostics, resolveFilePath } = require('./diagnostics');
+const { TARGETS, DIRECTIVES, FUNCTIONS, KEYWORDS, TYPES, contextAt, invalidate } = require('./completions');
 
 const TEMPLATES = [
   { label: 'Script', file: 'script.lm', description: 'Read a command-line argument and print a greeting' },
@@ -41,6 +42,8 @@ const HOVER_DOCS = {
   StringBuilder: '`StringBuilder` — Owned mutable UTF-8 string builder with `.append()`, `.appendByte()`, `.appendInt()`, `.len()`, `.isEmpty()`, `.clear()`, `.toString()`, and deterministic auto-drop.',
   Result: '`Result<T, E>` — Tagged result constructed with `ok(v)` or `err(e)`. Supports exhaustive `switch`, `?` propagation, and `try { ... } catch (e) { ... }`.',
   // Keywords & directives
+  print: '`print(value)` writes a value without a trailing newline.',
+  println: '`println(value)` writes a value followed by a newline.',
   const: '`const` — Immutable binding (default safe binding in Luma).',
   let: '`let` — Mutable binding. Reassignment and in-place field/element mutation are allowed.',
   mut: '`mut` — Mutable struct/Vec/Map/Set/StringBuilder parameter modifier (`function f(mut m: Map<str, i64>)`), passing by mutable reference.',
@@ -53,11 +56,11 @@ const HOVER_DOCS = {
   addrOf: '`addrOf(lvalue): ptr` (`unsafe`) — Returns the raw memory address of a local variable, struct, struct field, or array element for C/Rust FFI.',
   fnPtr: '`fnPtr(funcName): ptr` (`unsafe`) — Returns the raw code pointer of a defined Luma function for C/GUI callbacks.',
   toString: '`toString(x): str` — Converts integers, floats, bools, or strings to a `str`. Also available as `x.toString()`.',
-  '@target': '`@target("...")` — Selects compilation target: `x86_64`, `linux-arm64`, `linux-arm32`, `linux-x86`, `riscv64`, `riscv32`, `arm-cortex-m`/`pico`, `macos-arm64`, `macos-x86_64`, `windows-x86_64`, `windows-x86`, `windows-arm64`, `windows-arm32`, `uefi`, `uefi-arm64`, `mbr`, `linux-kernel`, `obj`.',
+  '@target': '`@target("...")` selects a compilation target. Choices include ' + TARGETS.map(t => '`' + t + '`').join(', ') + '.',
   '@singleCore': '`@singleCore` — Opts out of default multi-core parallelization for this file.',
   '@packed': '`@packed` — Sets 1-byte alignment (zero padding) on the following `struct` for hardware registers and network protocols.',
   '@test': '`@test` — Marks a zero-argument function as a unit test discovered and executed in isolation by `luma test`.',
-  '@luma': '`@luma("0.8.0")` — Enforces a minimum Luma compiler version (`E0502` if compiler is older).',
+  '@luma': '`@luma("0.10.11")` sets the minimum compiler version.',
 };
 
 const MODULE_COMPLETIONS = {
@@ -137,6 +140,47 @@ const MODULE_COMPLETIONS = {
 };
 
 const INT_TYPES = new Set(['i8', 'i16', 'i32', 'i64', 'u8', 'u16', 'u32', 'u64']);
+
+function nameCompletions(ctx, line) {
+  const kinds = vscode.CompletionItemKind;
+  const range = new vscode.Range(line, ctx.start, line, ctx.end);
+  const make = (name, kind) => {
+    const item = new vscode.CompletionItem(name, kind);
+    item.range = range;
+    if (HOVER_DOCS[name]) item.documentation = new vscode.MarkdownString(HOVER_DOCS[name]);
+    return item;
+  };
+  if (ctx.kind === 'target') return TARGETS.map(name => make(name, kinds.Value));
+  if (ctx.kind === 'directive') {
+    return DIRECTIVES.map(name => {
+      const item = make('@' + name, kinds.Keyword);
+      // Leave the typed @ outside the edit and match only the identifier.
+      item.filterText = name;
+      item.insertText = name;
+      if (!ctx.hasArgs && name === 'target') {
+        item.insertText = new vscode.SnippetString('target("').appendChoice(TARGETS).appendText('")');
+      } else if (!ctx.hasArgs && name === 'luma') {
+        item.insertText = new vscode.SnippetString('luma("').appendPlaceholder('0.10.11').appendText('")');
+      }
+      return item;
+    });
+  }
+  const functions = Object.entries(FUNCTIONS).map(([name, args]) => {
+    const item = make(name, kinds.Function);
+    item.detail = name + '(' + args.join(', ') + ')';
+    if (!ctx.hasArgs) {
+      const snippet = new vscode.SnippetString(name + '(');
+      args.forEach((arg, i) => {
+        if (i) snippet.appendText(', ');
+        snippet.appendPlaceholder(arg);
+      });
+      item.insertText = snippet.appendText(')');
+    }
+    return item;
+  });
+  return [...functions, ...TYPES.map(name => make(name, kinds.Class)),
+    ...KEYWORDS.map(name => make(name, kinds.Keyword))];
+}
 
 // Keep namespace imports private to each live editor buffer.
 const namespaces = new WeakMap();
@@ -243,6 +287,7 @@ function activate(context) {
   context.subscriptions.push(diagnostics);
 
   context.subscriptions.push(
+    vscode.workspace.onDidChangeTextDocument(invalidate),
     vscode.workspace.onDidOpenTextDocument((doc) => runCheck(doc, diagnostics)),
     vscode.workspace.onDidSaveTextDocument((doc) => runCheck(doc, diagnostics)),
     vscode.workspace.onDidCloseTextDocument((doc) => diagnostics.delete(doc.uri))
@@ -284,10 +329,10 @@ function activate(context) {
       'luma',
       {
         provideCompletionItems(document, position) {
-          const prefix = document.lineAt(position).text.slice(0, position.character);
-          const dotMatch = prefix.match(/\b([A-Za-z_][A-Za-z0-9_]*)\.\s*[A-Za-z0-9_]*$/);
-          if (!dotMatch) return null;
-          const lhs = dotMatch[1];
+          const ctx = contextAt(document, position);
+          if (!ctx) return null;
+          if (ctx.kind !== 'member') return nameCompletions(ctx, position.line);
+          const lhs = ctx.receiver;
 
           const members = moduleMembers(document, lhs);
           if (members) {
@@ -315,6 +360,10 @@ function activate(context) {
             ['cap', 'cap(): i64', 'Allocated capacity (Vec<T>).'],
             ['isEmpty', 'isEmpty(): bool', 'Return true if length is 0 (Vec/Map/Set/StringBuilder).'],
             ['push', 'push(value: T): void', 'Append an element to a mutable Vec<T>.'],
+            ['sum', 'sum(): T', 'Sum an integer vector in order. An empty vector returns zero.'],
+            ['sort', 'sort(): void', 'Sort a mutable numeric vector in place.'],
+            ['reverse', 'reverse(): void', 'Reverse a mutable vector in place.'],
+            ['toReversed', 'toReversed(): Vec<T>', 'Return a reversed copy of the vector.'],
             ['pop', 'pop(): T?', 'Remove and return the last element of a mutable Vec<T>, or null.'],
             ['set', 'set(key: K, val: V): void', 'Insert or update a key-value pair in a mutable Map<K, V>.'],
             ['get', 'get(key: K): V?', 'Look up a key in Map<K, V>, returning V or null.'],
@@ -345,7 +394,7 @@ function activate(context) {
           });
         },
       },
-      '.'
+      '.', '@', '"'
     )
   );
 
