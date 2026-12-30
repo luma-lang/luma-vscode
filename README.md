@@ -1,6 +1,23 @@
 # Luma for Visual Studio Code
 
-This extension adds [Luma](https://luma.mindhas403.dev) support to VS Code. Open a `.lm` file to get syntax highlighting and completions. Install the [Luma compiler](https://luma.mindhas403.dev/learn/get-started/) to check, format, run and build your code.
+Open a `.lm` file in VS Code or VSCodium to get [Luma](https://luma.mindhas403.dev)
+syntax highlighting, completions and hover help. These work without a compiler.
+
+## Install version 0.8.2
+
+In the Extensions view, open **…** and choose **Install from VSIX…**.
+Select `luma-lang-0.8.2.vsix`. You can also run one of these commands from
+the directory containing the package.
+
+```sh
+code --install-extension ./luma-lang-0.8.2.vsix
+codium --install-extension ./luma-lang-0.8.2.vsix
+```
+
+If an open window still uses the old version, run **Developer: Reload Window**.
+Install the [Luma compiler](https://luma.mindhas403.dev/learn/get-started/)
+to check, format, run and build programs. Set `luma.compilerPath` to its
+absolute path if your editor cannot find `luma` on `PATH`.
 
 ## Start a file
 
@@ -33,7 +50,14 @@ The extension includes light and dark icons for `.lm` files. Your file
 icon theme decides whether to use them. The extension icon uses the
 [Luma logo](https://github.com/luma-lang/luma/blob/main/bench/race/luma.svg).
 
-- **Completions and hover** cover built-in types and modules. If you write
+- **Functions and keywords** appear as you type. Try `prin` in an empty file,
+  choose `println` and replace the selected `value`. Completing a function name
+  before an existing argument list keeps the arguments intact.
+- **Directives** appear after `@`. Type `@tar` and accept `@target` to choose a
+  target. Press Ctrl+Space inside the quotes to reopen the list. The choices
+  include `linux-kernel` and `linux-kernel-c`. The latter requires a development
+  compiler that supports it.
+- **Members and hover** cover built-in types and modules. If you write
   `import * as socket from "net";`, type `socket.` to list network functions.
   Hover over `socket.waitReadable` for its arguments and return values.
   Suggestions for collection methods cover several possible receiver types.
@@ -60,7 +84,7 @@ Library**. Search for `Luma` to see the available commands.
 | `luma.diagnostics.singleCore` | `false` | Pass `--single-core` when running or checking files. |
 | `luma.format.enable` | `true` | Enable Format Document and Format on Save using `luma fmt --stdin`. |
 
-## Development and installation
+## Development
 
 Report extension bugs in [luma-lang/luma-vscode](https://github.com/luma-lang/luma-vscode/issues).
 Use Node.js 18 or newer for the tests. Build the compiler in a sibling
@@ -71,7 +95,6 @@ test without a network download.
 ```sh
 npm test
 npx @vscode/vsce package
-code --install-extension luma-lang-0.8.1.vsix
 ```
 
 To exercise the picker, completions and hover in a separate editor profile,
