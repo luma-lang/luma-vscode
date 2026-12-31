@@ -1,105 +1,59 @@
 # Luma for Visual Studio Code
 
-Open a `.lm` file in VS Code or VSCodium to get [Luma](https://luma-lang.org)
-syntax highlighting, completions and hover help. These work without a compiler.
+This extension adds syntax highlighting, completions, snippets and hover
+help for `.lm` files in VS Code and VSCodium. These features work without
+a compiler. [Install Luma](https://luma-lang.org/learn/get-started/) to
+check, format, run, test and build programs from the editor.
 
-## Install version 0.8.2
+## Installation
 
-In the Extensions view, open **…** and choose **Install from VSIX…**.
-Select `luma-lang-0.8.2.vsix`. You can also run one of these commands from
-the directory containing the package.
+If you have a VSIX, choose **Install from VSIX…** in the Extensions view.
+To build and install it from this checkout, run the following with Node.js
+and npm installed. For VSCodium, replace `code` with `codium`.
 
 ```sh
+npx @vscode/vsce package
 code --install-extension ./luma-lang-0.8.2.vsix
-codium --install-extension ./luma-lang-0.8.2.vsix
 ```
 
-If an open window still uses the old version, run **Developer: Reload Window**.
-Install the [Luma compiler](https://luma-lang.org/learn/get-started/)
-to check, format, run and build programs. Set `luma.compilerPath` to its
-absolute path if your editor cannot find `luma` on `PATH`.
+If the editor can't find `luma` on your `PATH`, set `luma.compilerPath` to
+the absolute path of the compiler.
 
-## Start a file
+## Getting started
 
-Open the Command Palette and choose **Luma: New File from Template**. The
-template opens in an untitled editor. Save it as a `.lm` file before running
-it. Selecting a template leaves your files and dependencies untouched.
+Open **Luma: New File from Template** in the Command Palette and save the
+new file with a `.lm` extension.
 
-| Template | What to try |
-| --- | --- |
-| Script | Save as `hello.lm` and run `luma hello.lm Ada` to print `Hello, Ada!`. |
-| Unit tests | Select **Luma: Run Tests**. Change one assertion and run the tests again. |
-| Local HTTP server | Follow the setup below and visit [the health endpoint](http://127.0.0.1:8080/health). |
+- **Script** reads a command-line argument. Save it as `hello.lm` and run
+  `luma hello.lm Ada` to print `Hello, Ada!`.
+- **Unit tests** includes two assertions. Run **Luma: Run Tests** from the
+  editor toolbar, change an assertion and try it again.
+- **Local HTTP server** needs the full Luma compiler 0.10.11 or later. Run
+  `luma install http@0.1.0` in a Luma project, save the template as `health.lm`
+  next to `luma.toml` and run `luma health.lm`. Open
+  [the health endpoint](http://127.0.0.1:8080/health) to see `{"ok":true}`.
 
-For the HTTP example, create a project with the full Luma compiler 0.10.11 or later.
-
-```sh
-luma new demo
-cd demo
-luma install http@0.1.0
-```
-
-Save the template as `health.lm` alongside `luma.toml` and run
-`luma health.lm`. The server listens on loopback. Run
-`curl http://127.0.0.1:8080/health` from another terminal to see
-`{"ok":true}`. Press Ctrl+C in the server terminal to stop it.
-
-## Editing
-
-The extension includes light and dark icons for `.lm` files. Your file
-icon theme decides whether to use them. The extension icon uses the
-[Luma logo](https://github.com/luma-lang/luma/blob/main/bench/race/luma.svg).
-
-- **Functions and keywords** appear as you type. Try `prin` in an empty file,
-  choose `println` and replace the selected `value`. Completing a function name
-  before an existing argument list keeps the arguments intact.
-- **Directives** appear after `@`. Type `@tar` and accept `@target` to choose a
-  target. Press Ctrl+Space inside the quotes to reopen the list. The choices
-  include `linux-kernel` and `linux-kernel-c`. The latter requires a development
-  compiler that supports it.
-- **Members and hover** cover built-in types and modules. If you write
-  `import * as socket from "net";`, type `socket.` to list network functions.
-  Hover over `socket.waitReadable` for its arguments and return values.
-  Suggestions for collection methods cover several possible receiver types.
-- **Snippets** include `main`, `fn`, `test`, `for`, `struct`, `vec`, `map`,
-  `impfs`, `impos`, `impnet` and `imphttp`.
-- **Diagnostics** run `luma check` when you open or save a file. The Problems
-  panel shows locations, suggested fixes and links to related definitions.
-- **Format Document** and **Format on Save** use `luma fmt --stdin` on the
-  current editor contents.
-
-## Commands
-
-The editor toolbar has buttons for **Run Current File** and **Run Tests**.
-The Command Palette also includes **Check Current File**, **Format Current
-File**, **Build Current File**, **Build Release Binary** and **Build Shared
-Library**. Search for `Luma` to see the available commands.
+Type `@` for directives or `prin` to complete `println`. Search for
+`Luma` in the Command Palette to find the run, test and build commands.
 
 ## Settings
 
-| Setting | Default | Description |
-| :--- | :--- | :--- |
-| `luma.compilerPath` | `"luma"` | Path to the `luma` binary (auto-detects `./build/luma` inside the Luma repo). |
-| `luma.diagnostics.enable` | `true` | Enable live `luma check` diagnostics on open and save. |
-| `luma.diagnostics.singleCore` | `false` | Pass `--single-core` when running or checking files. |
-| `luma.format.enable` | `true` | Enable Format Document and Format on Save using `luma fmt --stdin`. |
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `luma.compilerPath` | `"luma"` | Uses `./build/luma` if available in the workspace, then searches `PATH`. |
+| `luma.diagnostics.enable` | `true` | Runs `luma check` when you open or save a file. |
+| `luma.diagnostics.singleCore` | `false` | Passes `--single-core` when running or checking files. |
+| `luma.format.enable` | `true` | Enables Format Document and Format on Save with `luma fmt --stdin`. |
 
-## Development
+## Contributing
 
-Report extension bugs in [luma-lang/luma-vscode](https://github.com/luma-lang/luma-vscode/issues).
-Use Node.js 18 or newer for the tests. Build the compiler in a sibling
-directory named `luma` for integration tests. A sibling checkout of
-[luma-library](https://github.com/luma-lang/library) enables the HTTP
-test without a network download.
+Run `npm test` with Node.js 18 or later. For integration tests, build the
+compiler at `../luma/build/luma` and check out the
+[library repository](https://github.com/luma-lang/library) at `../luma-library`
+for the HTTP template. [Report extension bugs here](https://github.com/luma-lang/luma-vscode/issues).
 
-```sh
-npm test
-npx @vscode/vsce package
-```
-
-To exercise the picker, completions and hover in a separate editor profile,
-run the following from the extension root. For VSCodium, replace `code` with
-`codium`.
+To test the template picker, completions and hover help in a separate
+editor profile, run this from the extension root.
 
 ```sh
 profile=$(mktemp -d)
@@ -109,4 +63,4 @@ code --wait --disable-extensions --user-data-dir "$profile" \
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE)

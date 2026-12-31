@@ -1,0 +1,81 @@
+name: Extension tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: luma-vscode
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      # The live tests look for both repositories alongside the extension.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: luma-lang/luma
+          ref: 92b1d8aeaca567756205ce077ecbaf3fb53ca506 # 0.10.12
+          path: luma
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: luma-lang/library
+          ref: c77c1744cdb9e56ad8a7ec1632b7f49c67962a5c
+          path: luma-library
+          persist-credentials: false
+      - name: Build Luma and require the integration fixtures
+        run: |
+          make -C luma -j2
+          test -x luma/build/luma
+          test -f luma/tests/diagnostics/type_and_undef_fail.lm
+          test -f luma-library/network/http/luma.toml
+      - name: Test diagnostics, completions and runnable templates
+        working-directory: luma-vscode
+        run: |
+          node --check src/extension.js
+          node --check test/editor-host.js
+          npm test
+
+  review:
+    name: PR preview and Copilot review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: luma-lang/.github/pr-review@0d3897c465dc7f14b2f5923a3707c800a33a44b8
+
+  ready:
+    name: Ready for human review
+    if: always() && github.event_name == 'pull_request'
+    needs: [review, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require all checks for this revision
+        env:
+          PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+        run: |
+          if [[ "$PASSED" != true ]]; then
+            echo "Review or tests incomplete. Inspect the failed jobs before requesting approval." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Checks passed. Read the Copilot findings and review the diff before approving." >> "$GITHUB_STEP_SUMMARY"
