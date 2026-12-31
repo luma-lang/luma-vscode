@@ -1,6 +1,6 @@
 # Luma for Visual Studio Code
 
-Open a `.lm` file in VS Code or VSCodium to get [Luma](https://luma.mindhas403.dev)
+Open a `.lm` file in VS Code or VSCodium to get [Luma](https://luma-lang.org)
 syntax highlighting, completions and hover help. These work without a compiler.
 
 ## Install version 0.8.2
@@ -15,7 +15,7 @@ codium --install-extension ./luma-lang-0.8.2.vsix
 ```
 
 If an open window still uses the old version, run **Developer: Reload Window**.
-Install the [Luma compiler](https://luma.mindhas403.dev/learn/get-started/)
+Install the [Luma compiler](https://luma-lang.org/learn/get-started/)
 to check, format, run and build programs. Set `luma.compilerPath` to its
 absolute path if your editor cannot find `luma` on `PATH`.
 
