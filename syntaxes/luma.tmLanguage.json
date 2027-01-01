@@ -8,8 +8,8 @@
     { "include": "#strings" },
     { "include": "#numbers" },
     { "include": "#keywords" },
-    { "include": "#types" },
     { "include": "#constants" },
+    { "include": "#types" },
     { "include": "#builtins" },
     { "include": "#functions" },
     { "include": "#operators" },
@@ -40,19 +40,49 @@
         }
       ]
     },
+    "escapes": {
+      "name": "constant.character.escape.luma",
+      "match": "\\\\(?:[nrt0\"'\\\\bfve]|x[0-9a-fA-F]{2})"
+    },
     "strings": {
       "patterns": [
         {
           "name": "string.quoted.double.luma",
           "begin": "\"",
           "end": "\"",
+          "patterns": [{ "include": "#escapes" }]
+        },
+        {
+          "name": "string.quoted.other.template.luma",
+          "begin": "`",
+          "end": "`",
           "patterns": [
+            { "include": "#escapes" },
             {
               "name": "constant.character.escape.luma",
-              "match": "\\\\[nrt0\"\\\\]"
+              "match": "\\\\(?:`|\\$\\{)"
+            },
+            {
+              "name": "meta.interpolation.luma",
+              "contentName": "meta.embedded.inline.luma",
+              "begin": "\\$\\{",
+              "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.luma" } },
+              "end": "\\}",
+              "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.luma" } },
+              "patterns": [{ "include": "#interpolationBody" }]
             }
           ]
         }
+      ]
+    },
+    "interpolationBody": {
+      "patterns": [
+        {
+          "begin": "\\{",
+          "end": "\\}",
+          "patterns": [{ "include": "#interpolationBody" }]
+        },
+        { "include": "$self" }
       ]
     },
     "numbers": {
@@ -62,12 +92,8 @@
           "match": "\\b0[xX][0-9a-fA-F_]+\\b"
         },
         {
-          "name": "constant.numeric.binary.luma",
-          "match": "\\b0[bB][01_]+\\b"
-        },
-        {
           "name": "constant.numeric.float.luma",
-          "match": "\\b[0-9][0-9_]*\\.[0-9][0-9_]*(?:[eE][+-]?[0-9]+)?\\b"
+          "match": "\\b[0-9][0-9_]*(?:\\.[0-9][0-9_]*(?:[eE][+-]?[0-9][0-9_]*)?|[eE][+-]?[0-9][0-9_]*)\\b"
         },
         {
           "name": "constant.numeric.integer.luma",
@@ -78,8 +104,31 @@
     "keywords": {
       "patterns": [
         {
+          "match": "\\b(function|fn)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.luma" },
+            "2": { "name": "entity.name.function.luma" }
+          }
+        },
+        {
+          "name": "storage.modifier.luma",
+          "match": "(?<!\\.)\\basync\\b(?=\\s+(?:function|fn)\\b)"
+        },
+        {
           "name": "keyword.control.luma",
-          "match": "\\b(if|else|while|for|of|switch|case|default|break|continue|return|try|catch|import|from|as)\\b"
+          "match": "(?<!\\.)\\bawait\\b(?=\\s+(?!(?:as|of|from)\\b)(?:[A-Za-z_0-9\"`(~]|!(?!=)))"
+        },
+        {
+          "name": "keyword.control.luma",
+          "match": "(?<!\\.)\\bmatch\\b(?=\\s*\\((?:[^();{}]|\\([^();{}]*\\))*\\)\\s*\\{|\\s+(?!(?:as|of|from)\\b)[\\w\"][^;{}]*\\{|\\s*-\\s*\\w+\\s*\\{)"
+        },
+        {
+          "name": "storage.type.luma",
+          "match": "(?<!\\.)\\b(?:trait|impl)\\b(?=\\s+[A-Za-z_])"
+        },
+        {
+          "name": "keyword.control.luma",
+          "match": "\\b(if|else|while|for|of|switch|case|default|break|continue|return|try|catch|import|from(?=\\s*\")|as)\\b"
         },
         {
           "name": "keyword.other.unsafe.luma",
@@ -91,7 +140,7 @@
         },
         {
           "name": "storage.modifier.luma",
-          "match": "\\b(export|extern|mut|readonly)\\b"
+          "match": "\\b(export|extern|mut(?=\\s+[A-Za-z_])|readonly)\\b"
         }
       ]
     },
@@ -99,7 +148,7 @@
       "patterns": [
         {
           "name": "support.type.primitive.luma",
-          "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|str|ptr|void|Result|Vec|Map|Set|StringBuilder)\\b"
+          "match": "\\b(i8|i16|i32|i64|isize|u8|u16|u32|u64|usize|f32|f64|bool|str|ptr|void|Result|Vec|Map|Set|StringBuilder)\\b"
         },
         {
           "name": "entity.name.type.luma",
@@ -119,7 +168,7 @@
         },
         {
           "name": "constant.language.bounds.luma",
-          "match": "(?<=\\.)(MIN|MAX)\\b"
+          "match": "(?<=\\.)(MIN|MAX|SIZE)\\b"
         }
       ]
     },
@@ -131,19 +180,12 @@
         },
         {
           "name": "support.function.method.luma",
-          "match": "(?<=\\.)(new|push|pop|set|get|has|add|len|cap|isEmpty|clear|append|appendByte|appendInt|slice|split|trim|replace|toUpper|toLower|startsWith|endsWith|contains|indexOf|toString|parse|readFile|writeFile|readBytes|writeBytes|writeExec|exists|remove|readLine|mkdir|rmdir|isDir|isFile|fileSize|rename|listDir|argc|arg|argStr|env|nowMs|exit|pid|sleepMs|cwd|chdir|exec|execOutput|tcpListen|tcpAccept|tcpConnect|send|recv|close|udpBind|udpSendTo|udpRecv|clearScreen|readKey|stall|gopInit|gopWidth|gopHeight|gopPutPixel|exitBootServices|shutdown|reboot)\\b(?=\\s*\\()"
+          "match": "(?<=\\.)(new|push|pop|set|get|has|add|len|cap|sort|reverse|sum|map|filter|reduce|fold|forEach|any|all|find|unwrapOr|isEmpty|clear|append|appendByte|appendInt|slice|split|trim|replace|toUpper|toLower|startsWith|endsWith|contains|indexOf|toString|parse|readFile|writeFile|readBytes|writeBytes|writeExec|exists|remove|readLine|mkdir|rmdir|isDir|isFile|fileSize|rename|listDir|argc|arg|argStr|env|nowMs|exit|pid|sleepMs|cwd|chdir|exec|execOutput|tcpListen|tcpAccept|tcpConnect|send|recv|recvBytes|waitReadable|setNonBlocking|epollCreate|epollAdd|epollMod|epollDel|epollWait|close|udpBind|udpSendTo|udpRecv|clearScreen|readKey|stall|gopInit|gopWidth|gopHeight|gopPutPixel|exitBootServices|shutdown|reboot)\\b(?=\\s*\\()"
         }
       ]
     },
     "functions": {
       "patterns": [
-        {
-          "match": "\\b(function|fn)\\s+([A-Za-z_][A-Za-z0-9_]*)",
-          "captures": {
-            "1": { "name": "storage.type.luma" },
-            "2": { "name": "entity.name.function.luma" }
-          }
-        },
         {
           "name": "entity.name.function.call.luma",
           "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()"
@@ -152,6 +194,14 @@
     },
     "operators": {
       "patterns": [
+        {
+          "name": "keyword.operator.pipeline.luma",
+          "match": "\\|>"
+        },
+        {
+          "name": "keyword.operator.arrow.luma",
+          "match": "=>"
+        },
         {
           "name": "keyword.operator.range.luma",
           "match": "\\.\\.=|\\.\\."

@@ -19,63 +19,81 @@ const FUNCTIONS = {
   memRead32: ['address'], memWrite32: ['address', 'value'],
 };
 const KEYWORDS = [
-  'const', 'let', 'mut', 'readonly', 'function', 'fn', 'struct', 'enum', 'impl',
-  'if', 'else', 'for', 'of', 'while', 'switch', 'case', 'default', 'break',
+  'const', 'let', 'mut', 'readonly', 'function', 'fn', 'struct', 'enum', 'trait', 'impl', 'self',
+  'if', 'else', 'for', 'of', 'while', 'switch', 'match', 'case', 'default', 'break',
   'continue', 'return', 'try', 'catch', 'unsafe', 'import', 'from', 'as',
-  'export', 'extern', 'true', 'false', 'null',
+  'export', 'extern', 'async', 'await', 'true', 'false', 'null',
 ];
 const TYPES = [
-  'i8', 'i16', 'i32', 'i64', 'u8', 'u16', 'u32', 'u64', 'f32', 'f64',
+  'i8', 'i16', 'i32', 'i64', 'u8', 'u16', 'u32', 'u64', 'isize', 'usize', 'f32', 'f64',
   'bool', 'str', 'ptr', 'void', 'Vec', 'Map', 'Set', 'StringBuilder', 'Result',
 ];
 
-// Cache the block-comment state at line boundaries. Editing a line only
-// invalidates subsequent lines in that editor, even with multiple cursors.
-const blocks = new WeakMap();
+// Each line starts with an immutable stack of open delimiters. A template
+// can contain an interpolation with nested braces and more templates.
+const lineStates = new WeakMap();
 
 function invalidate({ document, contentChanges }) {
-  const states = blocks.get(document);
+  const states = lineStates.get(document);
   if (!states) return;
   for (const change of contentChanges) {
     states.length = Math.min(states.length, change.range.start.line + 1);
   }
 }
 
-function scan(text, inBlock) {
-  let quoted = false;
+function scan(text, state, wholeLine = false) {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if (inBlock) {
-      if (c === '*' && text[i + 1] === '/') { inBlock = false; i++; }
-    } else if (quoted) {
+    const top = state.at(-1);
+    if (top === '*') {
+      if (c === '*' && text[i + 1] === '/') { state = state.slice(0, -1); i++; }
+    } else if (top === '"' || top === '`') {
       if (c === '\\') i++;
-      else if (c === '"') quoted = false;
-    } else if (c === '"') quoted = true;
-    else if (c === '/' && text[i + 1] === '/') return 'comment';
-    else if (c === '/' && text[i + 1] === '*') { inBlock = true; i++; }
+      else if (c === top) state = state.slice(0, -1);
+      else if (top === '`' && c === '$' && text[i + 1] === '{') { state += '{'; i++; }
+    } else if (c === '/' && text[i + 1] === '/') {
+      return wholeLine ? state : state + '/';
+    } else if (c === '/' && text[i + 1] === '*') {
+      state += '*';
+      i++;
+    } else if (c === '"' || c === '`') state += c;
+    else if (top === '{' && c === '{') state += '{';
+    else if (top === '{' && c === '}') state = state.slice(0, -1);
   }
-  return inBlock ? 'block' : quoted ? 'string' : 'code';
+  // An unfinished double-quoted string only affects its own line.
+  return wholeLine && state.endsWith('"') ? state.slice(0, -1) : state;
 }
 
-function contextAt(document, { line, character }) {
-  const text = document.lineAt(line).text;
-  const prefix = text.slice(0, character);
-  let states = blocks.get(document);
+function lineState(document, line) {
+  let states = lineStates.get(document);
   if (!states) {
-    states = [false];
-    blocks.set(document, states);
+    states = [''];
+    lineStates.set(document, states);
   }
   for (let i = states.length - 1; i < line; i++) {
-    states.push(scan(document.lineAt(i).text, states[i]) === 'block');
+    states.push(scan(document.lineAt(i).text, states[i], true));
   }
+  return states[line];
+}
+
+function inCode(document, { line, character }) {
+  const state = scan(document.lineAt(line).text.slice(0, character), lineState(document, line));
+  return !state || state.endsWith('{');
+}
+
+function contextAt(document, position) {
+  const { line, character } = position;
+  const text = document.lineAt(line).text;
+  const prefix = text.slice(0, character);
   const target = prefix.match(/^\s*@target\s*\(\s*"([\w-]*)$/);
-  if (target && !states[line]) {
+  if (target && !lineState(document, line)) {
     const start = character - target[1].length;
     return { kind: 'target', start, end: start + text.slice(start).match(/^[\w-]*/)[0].length };
   }
-  if (scan(prefix, states[line]) !== 'code') return null;
+  if (!inCode(document, position)) return null;
 
-  const member = prefix.match(/\b([A-Za-z_]\w*)\.\s*\w*$/);
+  const member = prefix.match(/\b([A-Za-z_]\w*)\.\s*\w*$/) ||
+    prefix.match(/\b(Vec|Map|Set)\s*<[^;<>]+>\.\s*\w*$/);
   if (member) return { kind: 'member', receiver: member[1] };
   const word = prefix.match(/\w*$/)[0];
   const start = character - word.length;
@@ -86,4 +104,4 @@ function contextAt(document, { line, character }) {
   return { kind: directive ? 'directive' : 'global', start, end, hasArgs: /^\s*\(/.test(text.slice(end)) };
 }
 
-module.exports = { TARGETS, DIRECTIVES, FUNCTIONS, KEYWORDS, TYPES, contextAt, invalidate };
+module.exports = { TARGETS, DIRECTIVES, FUNCTIONS, KEYWORDS, TYPES, contextAt, inCode, invalidate };

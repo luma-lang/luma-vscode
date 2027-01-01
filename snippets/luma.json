@@ -24,6 +24,22 @@
     ],
     "description": "Declare a Luma function"
   },
+  "Async Function": {
+    "prefix": "async",
+    "body": [
+      "async function ${1:double}(${2:value}: ${3:i64}): $3 {",
+      "    return $2 ${4:* 2};",
+      "}$0"
+    ],
+    "description": "Declare an async function and return a value"
+  },
+  "Await Task": {
+    "prefix": "await",
+    "body": [
+      "const ${1:result} = await ${2:task};$0"
+    ],
+    "description": "Bind the result of an async call"
+  },
   "Export Function": {
     "prefix": "efn",
     "body": [
@@ -89,6 +105,16 @@
       "}"
     ],
     "description": "Classic TypeScript-style for loop"
+  },
+  "Match Expression": {
+    "prefix": "match",
+    "body": [
+      "match (${1:value}) {",
+      "    ${2:0} => ${3:\"zero\"},",
+      "    _ => ${4:\"other\"}",
+      "}$0"
+    ],
+    "description": "Match a value and provide a fallback expression"
   },
   "Switch Statement": {
     "prefix": "switch",

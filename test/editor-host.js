@@ -44,7 +44,10 @@ async function checkNames() {
     }
   }
 
-  const directive = (await suggestions(0)).find(item => item.label === '@target');
+  const directives = await suggestions(0);
+  const version = directives.find(item => item.label === '@luma');
+  assert(version.insertText.value.includes('0.11.0'));
+  const directive = directives.find(item => item.label === '@target');
   assert.strictEqual(directive.filterText, 'target');
   assert.match(directive.insertText.value, /linux-kernel,linux-kernel-c,/);
   await insert(directive, 'tar');
@@ -59,6 +62,9 @@ async function checkNames() {
   assert.strictEqual(doc.lineAt(2).text, '@target("linux-kernel")');
 
   const names = await suggestions(3);
+  for (const name of ['async', 'await', 'match', 'trait', 'isize', 'usize']) {
+    assert(names.some(entry => entry.label === name && entry.documentation), name);
+  }
   for (const name of ['print', 'println']) {
     const item = names.find(entry => entry.label === name);
     assert.strictEqual(item.kind, vscode.CompletionItemKind.Function);
@@ -77,6 +83,47 @@ async function checkNames() {
   assert((await suggestions(6)).some(item => item.label === 'println'));
 }
 
+async function checkModules() {
+  const doc = await vscode.workspace.openTextDocument({
+    language: 'luma',
+    content: [
+      'import * as io from "std/fs";',
+      'import * as sys from "std/os";',
+      'import * as workers from "sync";',
+      'import * as m from "luma/math";',
+      'const label = `plain println',
+      'import * as io from "net";',
+      '${io.openRead("sample")} text`;',
+      'sys.', 'workers.', 'm.', 'Vec<u8>.', 'usize.',
+    ].join('\n'),
+  });
+  await vscode.window.showTextDocument(doc);
+  async function choices(line, character = doc.lineAt(line).text.length) {
+    const result = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider',
+      doc.uri, new vscode.Position(line, character));
+    return result.items.filter(item => item.kind !== vscode.CompletionItemKind.Text).map(item => item.label);
+  }
+  async function hover(line, character, text) {
+    const result = await vscode.commands.executeCommand('vscode.executeHoverProvider',
+      doc.uri, new vscode.Position(line, character));
+    return result.some(item => item.contents.some(md => md.value.includes(text)));
+  }
+  assert(!(await choices(4)).includes('println'));
+  assert(!(await hover(4, 23, 'println(value)')));
+  const methods = await choices(6, '${io.'.length);
+  for (const name of ['openRead', 'openWrite', 'openAppend', 'read', 'write', 'close']) {
+    assert(methods.includes(name), name);
+  }
+  assert(!methods.includes('recvBytes'));
+  assert(await hover(6, '${io.op'.length, 'openRead(path: str): i64'));
+  assert((await choices(7)).includes('argc'));
+  const sync = await choices(8);
+  for (const name of ['spawn', 'join', 'atomicCas', 'mutexUnlock', 'chanRecv']) assert(sync.includes(name), name);
+  assert((await choices(9)).includes('sqrt'));
+  assert((await choices(10)).includes('zeroed'));
+  assert((await choices(11)).includes('MAX'));
+}
+
 async function run() {
   const original = await vscode.workspace.openTextDocument({ language: 'plaintext', content: 'Keep this document.' });
   await vscode.window.showTextDocument(original);
@@ -90,6 +137,7 @@ async function run() {
   assert.strictEqual(original.getText(), 'Keep this document.');
 
   await checkNames();
+  await checkModules();
 
   const doc = await vscode.workspace.openTextDocument({
     language: 'luma',
@@ -99,7 +147,9 @@ async function run() {
   const last = doc.lineAt(doc.lineCount - 1);
   const result = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', doc.uri, last.range.end);
   const choices = result.items.map(item => item.label);
-  assert(choices.includes('recvBytes') && choices.includes('waitReadable'));
+  for (const name of ['recvBytes', 'waitReadable', 'sendBytes', 'tcpListenReuse', 'udpRecvFrom6']) {
+    assert(choices.includes(name), name);
+  }
   assert(!choices.includes('readFile') && !choices.includes('println'));
   const cursor = last.range.end;
   await editor.edit(edit => edit.insert(cursor, 'vBytes'));
