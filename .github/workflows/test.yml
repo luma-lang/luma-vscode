@@ -1,6 +1,7 @@
 name: Extension tests
 
 on:
+  workflow_call:
   push:
     branches: [main]
   pull_request:
@@ -30,7 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: luma-lang/luma
-          ref: 92b1d8aeaca567756205ce077ecbaf3fb53ca506 # 0.10.12
+          ref: 6c27babb19c5216313b9231374214245123c4f77 # 0.11.0
           path: luma
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -2,9 +2,9 @@
   "name": "luma-lang",
   "displayName": "Luma",
   "description": "Language support, syntax highlighting, live compiler diagnostics, formatting (luma fmt), test runner (luma test), completions, hover docs, snippets, and build/run commands for the Luma programming language.",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "icon": "icons/luma.png",
-  "publisher": "blueskychan-dev",
+  "publisher": "luma-lang",
   "license": "MIT",
   "repository": {
     "type": "git",

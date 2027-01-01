@@ -8,12 +8,12 @@ check, format, run, test and build programs from the editor.
 ## Installation
 
 If you have a VSIX, choose **Install from VSIX…** in the Extensions view.
-To build and install it from this checkout, run the following with Node.js
-and npm installed. For VSCodium, replace `code` with `codium`.
+To build from source, use Node.js 22 or later and npm. For VSCodium,
+replace `code` with `codium`.
 
 ```sh
-npx @vscode/vsce package
-code --install-extension ./luma-lang-0.8.2.vsix
+npx @vscode/vsce@4.1.1 package --no-dependencies
+code --install-extension ./luma-lang-0.9.0.vsix
 ```
 
 If the editor can't find `luma` on your `PATH`, set `luma.compilerPath` to
@@ -33,8 +33,10 @@ new file with a `.lm` extension.
   next to `luma.toml` and run `luma health.lm`. Open
   [the health endpoint](http://127.0.0.1:8080/health) to see `{"ok":true}`.
 
-Type `@` for directives or `prin` to complete `println`. Search for
-`Luma` in the Command Palette to find the run, test and build commands.
+Type `@` for directives or `prin` to complete `println`. After
+`import * as io from "std/fs";`, type `io.` to see file operations.
+Template strings highlight embedded Luma expressions. Search for `Luma`
+in the Command Palette to find the run, test and build commands.
 
 ## Settings
 
@@ -47,8 +49,8 @@ Type `@` for directives or `prin` to complete `println`. Search for
 
 ## Contributing
 
-Run `npm test` with Node.js 18 or later. For integration tests, build the
-compiler at `../luma/build/luma` and check out the
+CI tests against Luma 0.11.0. Run `npm test` with Node.js 18 or later.
+For integration tests, build the compiler at `../luma/build/luma` and check out the
 [library repository](https://github.com/luma-lang/library) at `../luma-library`
 for the HTTP template. [Report extension bugs here](https://github.com/luma-lang/luma-vscode/issues).
 
