@@ -4,7 +4,7 @@ The workflow builds a single VSIX for Visual Studio Marketplace and Open VSX. Ru
 
 ## One-time publisher setup
 
-Use the organization publisher `luma-lang` for both registries. Confirm that you control the publisher on each store before uploading there. The stores can be set up independently. The extension ID is `luma-lang.luma-lang`. Older development VSIX files used `blueskychan-dev.luma-lang` and need to be uninstalled separately.
+Use the organization publisher `luma-lang` for both registries. Confirm that you control the publisher on each store before uploading there. The stores can be set up independently. The extension ID is `luma-lang.luma-vscode`. If you installed a development VSIX as `blueskychan-dev.luma-lang` or `luma-lang.luma-lang`, uninstall that copy separately to avoid duplicate providers.
 
 1. Create or select the publisher in [Marketplace management](https://marketplace.visualstudio.com/manage). Add a [Trusted Publishing policy](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#publish-with-github-actions-and-trusted-publishing).
 2. Follow the [Open VSX account and namespace setup](https://github.com/eclipse/openvsx/wiki/Publishing-Extensions). Sign the publisher agreement, create the namespace and claim ownership. Register the workflow under [Trusted Publishers](https://open-vsx.org/user-settings/trusted-publishers).

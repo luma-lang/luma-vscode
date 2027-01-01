@@ -1,6 +1,6 @@
 {
-  "name": "luma-lang",
-  "displayName": "Luma",
+  "name": "luma-vscode",
+  "displayName": "Luma Language Support (luma-lang.org)",
   "description": "Language support, syntax highlighting, live compiler diagnostics, formatting (luma fmt), test runner (luma test), completions, hover docs, snippets, and build/run commands for the Luma programming language.",
   "version": "0.9.0",
   "icon": "icons/luma.png",

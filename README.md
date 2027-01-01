@@ -7,13 +7,20 @@ check, format, run, test and build programs from the editor.
 
 ## Installation
 
+In VS Code, open Extensions and search for `@id:luma-lang.luma-vscode`.
+You can also install from the command line.
+
+```sh
+code --install-extension luma-lang.luma-vscode
+```
+
 If you have a VSIX, choose **Install from VSIX…** in the Extensions view.
 To build from source, use Node.js 22 or later and npm. For VSCodium,
 replace `code` with `codium`.
 
 ```sh
 npx @vscode/vsce@4.1.1 package --no-dependencies
-code --install-extension ./luma-lang-0.9.0.vsix
+code --install-extension ./luma-vscode-0.9.0.vsix
 ```
 
 If the editor can't find `luma` on your `PATH`, set `luma.compilerPath` to

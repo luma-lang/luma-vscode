@@ -52,7 +52,7 @@ jobs:
           node <<'JS'
           const assert = require('node:assert/strict');
           const {publisher, name, version} = require('./package.json');
-          assert.equal(publisher + '.' + name, 'luma-lang.luma-lang');
+          assert.equal(publisher + '.' + name, 'luma-lang.luma-vscode');
           if (process.env.DESTINATION !== 'package-only') {
             assert.equal(process.env.GITHUB_REF, 'refs/heads/main');
             assert.equal(process.env.CONFIRM_VERSION, version, 'Confirm the manifest version');
