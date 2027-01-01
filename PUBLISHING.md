@@ -1,6 +1,6 @@
 # Publishing Luma for VS Code
 
-The workflow builds a single VSIX for Visual Studio Marketplace and Open VSX. Running it requires a manual dispatch. Branch pushes, pull requests and tags never upload a store release.
+The workflow builds one VSIX for Visual Studio Marketplace, Open VSX and GitHub Releases. A maintainer starts it manually. After the selected store uploads succeed, a separate job publishes the same VSIX and its SHA-256 checksum on GitHub. Branch pushes, pull requests, tags and **package-only** runs never publish a release.
 
 ## One-time publisher setup
 
@@ -22,6 +22,10 @@ Use these values in both registries. The publishing job requests short-lived cre
 ## Release steps
 
 1. Check the version in `package.json`. Every new release needs an unused version. Update the VSIX example in the README to match.
-2. Run **Actions → Package and publish Luma** on `main` with **package-only**. Download the `luma-vsix` artifact, extract `luma.vsix` and install it in a clean profile. Check a template, completion, formatting and a diagnostic.
+2. Run **Actions → Package and publish Luma** on `main` with **package-only**. Download and extract the `luma-vsix` artifact. Run `sha256sum -c SHA256SUMS.txt` and install `luma-vscode-<version>.vsix` in a clean profile. Check a template, completion, formatting and a diagnostic.
 3. To publish, dispatch the workflow on the same `main` revision, select **marketplace**, **open-vsx** or **both** and enter the exact version without a leading `v`. The workflow runs the integration tests again, builds and verifies the VSIX, then submits that file to the selected registries.
-4. Verify the version and install from each selected store. If a store fails, first check which listings actually went live. Select **marketplace** or **open-vsx** to retry only the missing store from the same revision.
+4. Verify the version and install from each selected store. On [GitHub Releases](https://github.com/luma-lang/luma-vscode/releases), check that `v<version>` points to the workflow commit and offers both files. Update the [website’s VSIX link and checksum](https://github.com/luma-lang/website/blob/main/public/learn/get-started/index.html) together.
+
+## Retrying a release
+
+If a store fails, check which listings went live. Select **marketplace** or **open-vsx** to retry only the missing store from the same revision. A later store upload preserves an existing GitHub release. If only the GitHub job fails, use **Re-run failed jobs** on that run to reuse the tested artifact. Investigate any existing tag, draft or incomplete release before retrying. The workflow never replaces published assets.

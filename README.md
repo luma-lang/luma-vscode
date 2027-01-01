@@ -14,9 +14,16 @@ You can also install from the command line.
 code --install-extension luma-lang.luma-vscode
 ```
 
-If you have a VSIX, choose **Install from VSIX…** in the Extensions view.
-To build from source, use Node.js 22 or later and npm. For VSCodium,
-replace `code` with `codium`.
+For VSCodium or an offline installation, download the `.vsix` file from
+[GitHub Releases](https://github.com/luma-lang/luma-vscode/releases/latest).
+To check the download, save `SHA256SUMS.txt` from the same release beside it
+and run `sha256sum -c SHA256SUMS.txt` on Linux or `shasum -a 256 -c SHA256SUMS.txt`
+on macOS. In PowerShell, compare the output of `Get-FileHash .\luma-vscode-0.9.0.vsix`
+with the checksum for your version.
+Open the Extensions view, choose **… → Install from VSIX…** and select the file.
+
+To build from source, use Node.js 22 or later and npm. For VSCodium, replace
+`code` with `codium`.
 
 ```sh
 npx @vscode/vsce@4.1.1 package --no-dependencies
